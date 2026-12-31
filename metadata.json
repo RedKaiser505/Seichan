@@ -1,0 +1,6 @@
+{
+  "name": "Seichan",
+  "description": "A modern, security-hardened, mobile-friendly imageboard rewritten with React, Vite, Express, TypeScript, Tailwind CSS, and real-time WebSockets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

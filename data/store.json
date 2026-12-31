@@ -1,0 +1,372 @@
+{
+  "nextPostNo": 1013,
+  "boards": [
+    {
+      "slug": "tech",
+      "title": "Systems & Lineage",
+      "subtitle": "Imageboard architecture, security engineering, and self-hosting",
+      "rules": [
+        "Stay on topic: software engineering, self-hosting, and board history.",
+        "Do not paste raw credentials, private keys, or unredacted personal IPs.",
+        "No automated flooding or duplicate spam posts."
+      ],
+      "bumpLimit": 250,
+      "imageRequired": false,
+      "posterIdsEnabled": true,
+      "maxFileSizeMb": 4
+    },
+    {
+      "slug": "g",
+      "title": "Technology",
+      "subtitle": "Hardware, custom keyboards, Unix desktops, and DIY electronics",
+      "rules": [
+        "Include hardware or distro specs when asking for troubleshooting help.",
+        "Use spoiler tags when sharing large config dumps or benchmark notes.",
+        "Keep debates civil and technical."
+      ],
+      "bumpLimit": 300,
+      "imageRequired": false,
+      "posterIdsEnabled": false,
+      "maxFileSizeMb": 4
+    },
+    {
+      "slug": "art",
+      "title": "Artwork & Critique",
+      "subtitle": "Traditional ink, digital painting, pixel studies, and sketchbooks",
+      "rules": [
+        "Original work and constructive critique are encouraged.",
+        "Images are required to start a new thread on /art/.",
+        "Mark heavy spoilers or work-in-progress studies clearly."
+      ],
+      "bumpLimit": 200,
+      "imageRequired": true,
+      "posterIdsEnabled": false,
+      "maxFileSizeMb": 6
+    },
+    {
+      "slug": "meta",
+      "title": "Site Discussion",
+      "subtitle": "Bug reports, feature proposals, moderation transparency, and news",
+      "rules": [
+        "Check the public modlog before opening a thread about a removed post.",
+        "One topic per thread; link relevant post numbers with >>no.",
+        "Constructive feedback on themes, mobile ergonomics, and security welcome."
+      ],
+      "bumpLimit": 150,
+      "imageRequired": false,
+      "posterIdsEnabled": true,
+      "maxFileSizeMb": 4
+    }
+  ],
+  "posts": [
+    {
+      "no": 1001,
+      "board": "meta",
+      "threadId": 0,
+      "subject": "Welcome to Seichan — What Changed from Legacy Boards",
+      "name": "Anonymous",
+      "posterId": "adm7K2p1",
+      "ipHash": "seed-meta-1",
+      "sticky": true,
+      "locked": false,
+      "createdAt": "2026-12-30T17:44:02.178Z",
+      "bumpedAt": "2026-12-31T00:19:02.178Z",
+      "options": {},
+      "attachment": {
+        "filename": "sample_server_rack_1798677589329.jpg",
+        "url": "/src/assets/images/sample_server_rack_1798677589329.jpg",
+        "originalName": "homelab_node.jpg",
+        "mime": "image/jpeg",
+        "size": 184320,
+        "width": 1200,
+        "height": 900,
+        "spoiler": false,
+        "metadataStripped": true
+      },
+      "comment": "A clean TypeScript rewrite of the classic vichan / Tinyboard workflow.\n\n>No more static HTML/database desync race conditions\n>Live replies pushed over WebSockets instead of hitting F5\n>EXIF, XMP, and PNG text metadata stripped directly on upload\n>Raw IPs are never persisted — only daily salted HMAC hashes\n\nLegacy DES tripcodes (`#pass`) are replaced with salted SHA-256 and HMAC (`##pass`). Switch between Obsidian (dark) and Yotsuba B (light) anytime in the top bar."
+    },
+    {
+      "no": 1002,
+      "board": "meta",
+      "threadId": 1001,
+      "name": "Anonymous",
+      "posterId": "k9Lm3qRz",
+      "ipHash": "seed-meta-2",
+      "createdAt": "2026-12-30T21:29:02.178Z",
+      "options": {},
+      "comment": ">>1001\nThe hover previews and backlinks feel snappy without needing a userscript. Thank you for not bloating the header with random badges."
+    },
+    {
+      "no": 1003,
+      "board": "meta",
+      "threadId": 1001,
+      "name": "Anonymous",
+      "tripcode": "!9xKp2mN7qR",
+      "posterId": "v4Tn8bWx",
+      "ipHash": "seed-meta-3",
+      "createdAt": "2026-12-31T00:19:02.178Z",
+      "options": {},
+      "comment": ">>1001\n>>1002\nTesting [spoiler]spoiler text blur on Obsidian dark mode[/spoiler] and inline `GET /api/boards.json` compatibility. Also verified the mobile bottom bar stays compact."
+    },
+    {
+      "no": 1004,
+      "board": "tech",
+      "threadId": 0,
+      "subject": "From Wakaba and Kusaba X to Tinyboard, vichan, jschan, and meguca",
+      "name": "Anonymous",
+      "posterId": "h2Qr6vLp",
+      "ipHash": "seed-tech-1",
+      "createdAt": "2026-12-30T18:44:02.178Z",
+      "bumpedAt": "2026-12-31T00:30:02.178Z",
+      "options": {},
+      "attachment": {
+        "filename": "sample_crt_workstation_1798677589386.jpg",
+        "url": "/src/assets/images/sample_crt_workstation_1798677589386.jpg",
+        "originalName": "crt_desk_archive.jpg",
+        "mime": "image/jpeg",
+        "size": 162440,
+        "width": 1200,
+        "height": 900,
+        "spoiler": false,
+        "metadataStripped": true
+      },
+      "comment": "Reading through old imageboard admin forums highlights the exact same four failures every generation tried to fix:\n\n>Wakaba (Perl): rock-solid simplicity, rough bot defense & CGI setup\n>Kusaba X (PHP): pioneered multi-board & catalog, died with SQLi/XSS bugs\n>Tinyboard / vichan: fast static pages, but mod.php breaches & weak default salts bit several big sites\n>jschan / meguca: proved real-time WebSockets + JSON APIs + proper RBAC are the way forward\n\nWhat single feature from older engines do you still miss most?"
+    },
+    {
+      "no": 1005,
+      "board": "tech",
+      "threadId": 1004,
+      "name": "Anonymous",
+      "posterId": "m8Xc1pDz",
+      "ipHash": "seed-tech-2",
+      "createdAt": "2026-12-30T21:14:02.178Z",
+      "options": {},
+      "comment": ">>1004\nClassic **sage** and **noko** behavior plus read-only `.json` endpoints. Everything else is honestly just keeping uploads safe and preventing `mod.php` takeovers."
+    },
+    {
+      "no": 1006,
+      "board": "tech",
+      "threadId": 1004,
+      "name": "Anonymous",
+      "posterId": "r5Jy4nKw",
+      "ipHash": "seed-tech-3",
+      "createdAt": "2026-12-30T23:12:02.178Z",
+      "options": {},
+      "comment": ">>1004\nDefinitely the **public modlog**. Every time a board hides moderation actions, users assume the worst. Transparent janitor/mod entries keep drama low."
+    },
+    {
+      "no": 1007,
+      "board": "tech",
+      "threadId": 1004,
+      "name": "Anonymous",
+      "posterId": "h2Qr6vLp",
+      "ipHash": "seed-tech-1",
+      "createdAt": "2026-12-31T00:30:02.178Z",
+      "options": {},
+      "comment": ">>1005\n>>1006\nAgreed on both. Pure TypeScript segment stripping for JPEG/PNG/WebP is also way nicer than wrestling with ImageMagick CVEs on a small VPS."
+    },
+    {
+      "no": 1008,
+      "board": "g",
+      "threadId": 0,
+      "subject": "Current Desk & 65% Mechanical Build Thread",
+      "name": "Anonymous",
+      "ipHash": "seed-g-1",
+      "createdAt": "2026-12-30T19:44:02.178Z",
+      "bumpedAt": "2026-12-31T00:04:02.178Z",
+      "options": {},
+      "attachment": {
+        "filename": "sample_mech_keyboard_1798677589160.jpg",
+        "url": "/src/assets/images/sample_mech_keyboard_1798677589160.jpg",
+        "originalName": "slate_65_build.jpg",
+        "mime": "image/jpeg",
+        "size": 149210,
+        "width": 1200,
+        "height": 900,
+        "spoiler": false,
+        "metadataStripped": true
+      },
+      "comment": "Finished soldering this muted slate 65% board over the weekend.\n>Aluminum case, gasket mount\n>Tactile switches, lightly lubed\n>Maroon ESC key matching classic Futaba headings\n\nPost your daily driver keyboard or minimal window manager setup."
+    },
+    {
+      "no": 1009,
+      "board": "g",
+      "threadId": 1008,
+      "name": "Anonymous",
+      "ipHash": "seed-g-2",
+      "createdAt": "2026-12-30T22:54:02.178Z",
+      "options": {},
+      "comment": ">>1008\nClean cable routing. Coiled cables look great when paired with neutral keycaps instead of loud neon sets."
+    },
+    {
+      "no": 1010,
+      "board": "g",
+      "threadId": 1008,
+      "name": "Anonymous",
+      "ipHash": "seed-g-3",
+      "createdAt": "2026-12-31T00:04:02.178Z",
+      "options": {
+        "sage": true
+      },
+      "comment": ">>1008\nSagely noting that PBT dye-sub legends still beat ABS shine after three years of heavy typing."
+    },
+    {
+      "no": 1011,
+      "board": "art",
+      "threadId": 0,
+      "subject": "Station Platform Linework Study (Fountain Pen)",
+      "name": "sketcher",
+      "tripcode": "!4nVp8wLm2Q",
+      "ipHash": "seed-art-1",
+      "createdAt": "2026-12-30T20:24:02.178Z",
+      "bumpedAt": "2026-12-30T23:49:02.178Z",
+      "options": {},
+      "attachment": {
+        "filename": "sample_ink_sketchbook_1798677589067.jpg",
+        "url": "/src/assets/images/sample_ink_sketchbook_1798677589067.jpg",
+        "originalName": "otsuki_station_ink.jpg",
+        "mime": "image/jpeg",
+        "size": 201880,
+        "width": 1200,
+        "height": 900,
+        "spoiler": false,
+        "metadataStripped": true
+      },
+      "comment": "One-point perspective practice using pigment ink in a pocket sketchbook. Tried to keep roof trusses tight while leaving the foreground platform sparse.\n\nCritique on line weight variation and shading density welcome."
+    },
+    {
+      "no": 1012,
+      "board": "art",
+      "threadId": 1011,
+      "name": "Anonymous",
+      "ipHash": "seed-art-2",
+      "createdAt": "2026-12-30T23:49:02.178Z",
+      "options": {},
+      "comment": ">>1011\nThe wooden beam hatching reads really well against the cleaner train body. Pushing slightly darker shadow under the eaves would separate the foreground column even more."
+    }
+  ],
+  "reports": [],
+  "bans": [],
+  "filters": [
+    {
+      "id": "flt-1",
+      "match": "buy-cheap-spam",
+      "action": "reject",
+      "replacement": "",
+      "enabled": true
+    },
+    {
+      "id": "flt-2",
+      "match": "desu-test",
+      "action": "replace",
+      "replacement": "noted",
+      "enabled": true
+    }
+  ],
+  "modlog": [
+    {
+      "id": "ml-seed-1",
+      "timestamp": "2026-12-30T17:49:02.178Z",
+      "actor": "system",
+      "role": "admin",
+      "action": "sticky",
+      "target": "/meta/ >>1001",
+      "reason": "Pinned welcome and architecture overview"
+    },
+    {
+      "id": "ml-seed-2",
+      "timestamp": "2026-12-30T22:04:02.178Z",
+      "actor": "system",
+      "role": "admin",
+      "action": "update_filters",
+      "target": "word filters",
+      "reason": "Enabled initial anti-spam literal filter rules"
+    }
+  ],
+  "staff": [],
+  "archives": [
+    {
+      "id": "tech-1004",
+      "board": "tech",
+      "threadNo": 1004,
+      "archivedAt": "2026-12-31T01:07:07.642Z",
+      "archivedBy": "community",
+      "detail": {
+        "board": {
+          "slug": "tech",
+          "title": "Systems & Lineage",
+          "subtitle": "Imageboard architecture, security engineering, and self-hosting",
+          "rules": [
+            "Stay on topic: software engineering, self-hosting, and board history.",
+            "Do not paste raw credentials, private keys, or unredacted personal IPs.",
+            "No automated flooding or duplicate spam posts."
+          ],
+          "bumpLimit": 250,
+          "imageRequired": false,
+          "posterIdsEnabled": true,
+          "maxFileSizeMb": 4,
+          "threadCount": 1,
+          "postCount": 4,
+          "lastBumpAt": "2026-12-31T00:30:02.178Z"
+        },
+        "op": {
+          "no": 1004,
+          "board": "tech",
+          "threadId": 0,
+          "subject": "From Wakaba and Kusaba X to Tinyboard, vichan, jschan, and meguca",
+          "name": "Anonymous",
+          "posterId": "h2Qr6vLp",
+          "createdAt": "2026-12-30T18:44:02.178Z",
+          "bumpedAt": "2026-12-31T00:30:02.178Z",
+          "options": {},
+          "attachment": {
+            "filename": "sample_crt_workstation_1798677589386.jpg",
+            "url": "/src/assets/images/sample_crt_workstation_1798677589386.jpg",
+            "originalName": "crt_desk_archive.jpg",
+            "mime": "image/jpeg",
+            "size": 162440,
+            "width": 1200,
+            "height": 900,
+            "spoiler": false,
+            "metadataStripped": true
+          },
+          "comment": "Reading through old imageboard admin forums highlights the exact same four failures every generation tried to fix:\n\n>Wakaba (Perl): rock-solid simplicity, rough bot defense & CGI setup\n>Kusaba X (PHP): pioneered multi-board & catalog, died with SQLi/XSS bugs\n>Tinyboard / vichan: fast static pages, but mod.php breaches & weak default salts bit several big sites\n>jschan / meguca: proved real-time WebSockets + JSON APIs + proper RBAC are the way forward\n\nWhat single feature from older engines do you still miss most?"
+        },
+        "replies": [
+          {
+            "no": 1005,
+            "board": "tech",
+            "threadId": 1004,
+            "name": "Anonymous",
+            "posterId": "m8Xc1pDz",
+            "createdAt": "2026-12-30T21:14:02.178Z",
+            "options": {},
+            "comment": ">>1004\nClassic **sage** and **noko** behavior plus read-only `.json` endpoints. Everything else is honestly just keeping uploads safe and preventing `mod.php` takeovers."
+          },
+          {
+            "no": 1006,
+            "board": "tech",
+            "threadId": 1004,
+            "name": "Anonymous",
+            "posterId": "r5Jy4nKw",
+            "createdAt": "2026-12-30T23:12:02.178Z",
+            "options": {},
+            "comment": ">>1004\nDefinitely the **public modlog**. Every time a board hides moderation actions, users assume the worst. Transparent janitor/mod entries keep drama low."
+          },
+          {
+            "no": 1007,
+            "board": "tech",
+            "threadId": 1004,
+            "name": "Anonymous",
+            "posterId": "h2Qr6vLp",
+            "createdAt": "2026-12-31T00:30:02.178Z",
+            "options": {},
+            "comment": ">>1005\n>>1006\nAgreed on both. Pure TypeScript segment stripping for JPEG/PNG/WebP is also way nicer than wrestling with ImageMagick CVEs on a small VPS."
+          }
+        ],
+        "replyCount": 3,
+        "imageCount": 1
+      }
+    }
+  ]
+}

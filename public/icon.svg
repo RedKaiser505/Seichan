@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="96" fill="#090b0f"/>
+  <rect x="28" y="28" width="456" height="456" rx="76" fill="#0f131a" stroke="#2a3342" stroke-width="10"/>
+  <!-- 2x2 Gallery tile accents -->
+  <rect x="116" y="116" width="128" height="128" rx="18" fill="#38bdf8"/>
+  <rect x="268" y="116" width="128" height="128" rx="18" fill="#1e293b" stroke="#38bdf8" stroke-width="8"/>
+  <rect x="116" y="268" width="128" height="128" rx="18" fill="#1e293b" stroke="#ff6b6b" stroke-width="8"/>
+  <rect x="268" y="268" width="128" height="128" rx="18" fill="#ff6b6b"/>
+  <!-- Centered high-contrast 'S' monogram -->
+  <text x="256" y="314" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-weight="800" font-size="184" fill="#090b0f" opacity="0.22">S</text>
+  <text x="256" y="308" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-weight="800" font-size="184" fill="#f8fafc">S</text>
+</svg>
