@@ -12,6 +12,7 @@ import type {
   ClientFilterRule,
   ExtensionPrefs,
   Post,
+  ThreadStyle,
   WatchedThread,
 } from '../../shared/types';
 import { isVideoAttachment } from '../lib/format';
@@ -206,10 +207,25 @@ export function ChanXSettingsModal({
   if (!open) return null;
 
   const toggleRows: Array<{
-    key: keyof ExtensionPrefs;
+    key:
+      | 'imageHoverPreview'
+      | 'youTags'
+      | 'autoWatchOnReply'
+      | 'tabUnreadCount'
+      | 'relativeTimestamps'
+      | 'autoQuoteSelection'
+      | 'compactMode'
+      | 'threadMasks'
+      | 'keyboardShortcuts'
+      | 'lurkerMode';
     label: string;
     desc: string;
   }> = [
+    {
+      key: 'lurkerMode',
+      label: 'Lurker mode (read-only)',
+      desc: 'Hide all reply boxes, New Theme buttons, and upload controls for clean, distraction-free browsing.',
+    },
     {
       key: 'imageHoverPreview',
       label: 'Image hover preview',
@@ -246,9 +262,14 @@ export function ChanXSettingsModal({
       desc: 'Tighten reply spacing for high-density reading like classic 4chan X.',
     },
     {
+      key: 'threadMasks',
+      label: 'Per-thread mask names (Everiot style)',
+      desc: 'Show deterministic thread-only animal mask tags (e.g. Cobalt Owl) to follow anonymous conversations.',
+    },
+    {
       key: 'keyboardShortcuts',
       label: 'Keyboard shortcuts',
-      desc: 'Enable R (Reply), W (Watcher), E (Expand images), T (Top), and B (Bottom).',
+      desc: 'Enable R (Reply), G (Gallery), V (Tree), W (Watcher), E (Expand), T (Top), B (Bottom).',
     },
   ];
 
@@ -322,6 +343,78 @@ export function ChanXSettingsModal({
         <div className="flex-1 overflow-y-auto p-4">
           {tab === 'general' && (
             <div className="space-y-4">
+              {/* Page Width + Thread Style Layout Controls */}
+              <div className="p-3 bg-[var(--bg-surface-alt)] border border-[var(--border-hairline)] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[13px] font-semibold text-[var(--text-subject)]">
+                      Page Width
+                    </div>
+                    <div className="text-[11.5px] text-[var(--text-muted)]">
+                      Switch between centered 1220px container and full-width fluid canvas.
+                    </div>
+                  </div>
+                  <div className="inline-flex border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                    <button
+                      type="button"
+                      onClick={() => onUpdatePref('wideLayout', false)}
+                      className={`px-2.5 py-1 text-[12px] font-medium cursor-pointer ${
+                        !prefs.wideLayout
+                          ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+                          : 'text-[var(--text-primary)] hover:bg-[var(--bg-input)]'
+                      }`}
+                    >
+                      Container
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdatePref('wideLayout', true)}
+                      className={`px-2.5 py-1 text-[12px] font-medium cursor-pointer ${
+                        prefs.wideLayout
+                          ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+                          : 'text-[var(--text-primary)] hover:bg-[var(--bg-input)]'
+                      }`}
+                    >
+                      Full Width
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-[13px] font-semibold text-[var(--text-subject)]">
+                    Thread Layout Style
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {(
+                      [
+                        ['classic', 'Classic', 'Staggered Futaba boxes'],
+                        ['wide', 'Wide Rows', 'Full-span clean rows'],
+                        ['feed', 'Feed Cards', 'Centered stream cards'],
+                        ['split', 'Split Gallery', 'Sticky media + replies'],
+                      ] as Array<[ThreadStyle, string, string]>
+                    ).map(([id, title, hint]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => onUpdatePref('threadStyle', id)}
+                        className={`p-2 text-left border cursor-pointer ${
+                          prefs.threadStyle === id
+                            ? 'border-[var(--accent-bg)] bg-[var(--bg-surface)]'
+                            : 'border-[var(--border-hairline)] bg-[var(--bg-input)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        <div className="text-[12px] font-semibold text-[var(--text-primary)]">
+                          {title}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)] leading-tight mt-0.5">
+                          {hint}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
               <div className="divide-y divide-[var(--border-hairline)]">
                 {toggleRows.map((row) => (
                   <label
@@ -338,7 +431,7 @@ export function ChanXSettingsModal({
                     </div>
                     <input
                       type="checkbox"
-                      checked={prefs[row.key]}
+                      checked={Boolean(prefs[row.key])}
                       onChange={(e) => onUpdatePref(row.key, e.target.checked)}
                       className="mt-1 w-4 h-4 accent-[var(--accent-bg)] shrink-0"
                     />

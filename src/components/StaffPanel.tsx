@@ -236,7 +236,7 @@ export function StaffPanel({
   const openReportCount = reports.filter((r) => r.status === 'open').length;
 
   return (
-    <div className="max-w-[1160px] mx-auto px-4 py-6 space-y-5">
+    <div className="seichan-container px-4 py-6 space-y-5">
       {/* Staff Header */}
       <header className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border-hairline)]">
         <div className="space-y-0.5">

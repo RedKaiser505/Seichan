@@ -97,6 +97,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+.seichan-container {
+  width: 100%;
+  max-width: 1220px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+html.layout-wide .seichan-container {
+  max-width: 100%;
+}
+
 /* Classic spoiler blur/hover reveal */
 .chan-spoiler {
   background-color: var(--text-spoiler-bg);

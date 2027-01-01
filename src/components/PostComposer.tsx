@@ -21,6 +21,7 @@ interface PostComposerProps {
   mode: 'thread' | 'reply';
   threadId?: number;
   floating?: boolean;
+  autoFocus?: boolean;
   initialComment?: string;
   queuedFilesToAdd?: { files: File[]; nonce: number } | null;
   quoteToInsert?: { postNo: number; selectedText?: string; nonce: number } | null;
@@ -46,6 +47,7 @@ export function PostComposer({
   mode,
   threadId,
   floating = false,
+  autoFocus = false,
   initialComment = '',
   queuedFilesToAdd,
   quoteToInsert,
@@ -87,6 +89,14 @@ export function PostComposer({
       loadChallenge();
     }
   }, [board.slug, threadId, postPass, loadChallenge]);
+
+  // Focus text input immediately when opened from a Reply / New Theme button
+  useEffect(() => {
+    if (autoFocus || floating) {
+      const id = requestAnimationFrame(() => textareaRef.current?.focus());
+      return () => cancelAnimationFrame(id);
+    }
+  }, [autoFocus, floating, threadId]);
 
   // Insert quoted post number (plus any selected text) whenever user clicks No.1004
   useEffect(() => {
@@ -289,7 +299,24 @@ export function PostComposer({
         aria-hidden="true"
       />
 
-      {/* Multi-Image Drop Zone & Preview Grid — Top priority for lowest resistance */}
+      {/* Typing / Reply Box — Top priority so users immediately see where to write */}
+      <textarea
+        ref={textareaRef}
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+        placeholder={
+          mode === 'thread'
+            ? `Write your post or theme prompt for /${board.slug}/…`
+            : files.length > 0
+              ? 'Add a message (optional) and hit Post'
+              : `Write your reply to No.${threadId}… (or drop/paste images below)`
+        }
+        rows={floating ? 3 : 3}
+        maxLength={4000}
+        className="w-full px-3 py-2.5 text-[14px] leading-relaxed bg-[var(--bg-input)] text-[var(--text-primary)] border border-[var(--border-strong)]/80 resize-y focus:outline-none focus:border-[var(--accent-bg)]"
+      />
+
+      {/* Multi-Image Drop Zone & Preview Grid */}
       <div>
         <input
           ref={fileInputRef}
@@ -305,18 +332,18 @@ export function PostComposer({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className={`w-full flex items-center justify-center gap-2 px-3 py-3 text-[13px] border border-dashed transition-colors cursor-pointer ${
+          className={`w-full flex items-center justify-center gap-2 px-3 py-2 text-[12.5px] border border-dashed transition-colors cursor-pointer ${
             dragging
               ? 'border-[var(--accent-bg)] bg-[var(--accent-bg)]/10 text-[var(--text-subject)]'
-              : 'border-[var(--border-strong)] bg-[var(--bg-input)] text-[var(--text-primary)] hover:border-[var(--accent-bg)]'
+              : 'border-[var(--border-strong)] bg-[var(--bg-input)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--accent-bg)]'
           }`}
         >
           <ImagePlus className="w-4 h-4 text-[var(--text-subject)] shrink-0" />
           <span>
             {files.length === 0
               ? board.imageRequired && mode === 'thread'
-                ? 'Drop, paste, or pick 1–4 images or WebM/MP4 (required)'
-                : 'Drop, paste (Ctrl+V), or pick up to 4 images or WebM/MP4'
+                ? 'Attach 1–4 images or WebM/MP4 (required)'
+                : 'Attach images or WebM/MP4 (optional · drag or Ctrl+V)'
               : `Add more media (${files.length}/${MAX_FILES_PER_POST})`}
           </span>
         </button>
@@ -361,23 +388,6 @@ export function PostComposer({
           </div>
         )}
       </div>
-
-      {/* Caption / Comment (optional when images are attached!) */}
-      <textarea
-        ref={textareaRef}
-        value={comment}
-        onChange={(e) => setComment(e.target.value)}
-        placeholder={
-          mode === 'thread'
-            ? `Theme title or prompt for /${board.slug}/…`
-            : files.length > 0
-              ? 'Caption optional — hit Post Reply right away or add a note'
-              : `Reply to No.${threadId}… (supports >greentext, >>no, [spoiler])`
-        }
-        rows={floating ? 2 : 3}
-        maxLength={4000}
-        className="w-full px-2.5 py-2 text-[13.5px] leading-relaxed bg-[var(--bg-input)] text-[var(--text-primary)] border border-[var(--border-hairline)] resize-y focus:outline-none focus:border-[var(--accent-bg)]"
-      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <input
@@ -557,10 +567,12 @@ export function PostComposer({
 
   if (floating) {
     return (
-      <div className="fixed bottom-16 sm:bottom-5 right-0 sm:right-5 left-0 sm:left-auto z-40 sm:w-[420px] max-w-full bg-[var(--bg-surface)] border-t sm:border border-[var(--border-strong)] shadow-2xl">
+      <div className="fixed bottom-16 sm:bottom-5 right-0 sm:right-5 left-0 sm:left-auto z-40 sm:w-[440px] max-w-full bg-[var(--bg-surface)] border-t sm:border border-[var(--border-strong)] shadow-2xl">
         <div className="flex items-center justify-between px-3.5 py-2 bg-[var(--bg-header)] border-b border-[var(--border-hairline)]">
           <span className="text-[12.5px] font-semibold text-[var(--text-subject)]">
-            Drop &amp; Reply · /{board.slug}/ No.{threadId}
+            {mode === 'thread'
+              ? `New Theme · /${board.slug}/`
+              : `Reply · /${board.slug}/ No.${threadId}`}
           </span>
           {onClose && (
             <button
@@ -573,18 +585,18 @@ export function PostComposer({
             </button>
           )}
         </div>
-        <div className="p-3.5 max-h-[72vh] overflow-y-auto">{formInner}</div>
+        <div className="p-3.5 max-h-[75vh] overflow-y-auto">{formInner}</div>
       </div>
     );
   }
 
   return (
-    <section className="max-w-[600px] mx-auto bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-4">
+    <section className="max-w-[680px] mx-auto bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-4">
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-[14px] font-semibold text-[var(--text-subject)] m-0">
           {mode === 'thread'
             ? `Start a New Theme on /${board.slug}/`
-            : `Add to Thread No.${threadId}`}
+            : `Reply to Thread No.${threadId}`}
         </h2>
         {onClose && (
           <button

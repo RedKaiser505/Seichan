@@ -6,7 +6,8 @@ import { formatRelativeTime, formatTimestamp } from '../lib/format';
 interface DirectoryViewProps {
   boards: Board[];
   modlog: ModlogEntry[];
-  onOpenBoard: (slug: string, view?: 'index' | 'catalog' | 'gallery') => void;
+  onOpenBoard: (slug: string, view?: 'index' | 'card' | 'catalog' | 'gallery') => void;
+  onOpenOverboard: (view?: 'index' | 'card' | 'catalog' | 'gallery') => void;
   onOpenModlog: () => void;
   onOpenRules: () => void;
 }
@@ -15,6 +16,7 @@ export function DirectoryView({
   boards,
   modlog,
   onOpenBoard,
+  onOpenOverboard,
   onOpenModlog,
   onOpenRules,
 }: DirectoryViewProps) {
@@ -23,7 +25,7 @@ export function DirectoryView({
   const totalImages = boards.reduce((sum, b) => sum + (b.imageCount ?? 0), 0);
 
   return (
-    <div className="max-w-[1120px] mx-auto px-4 py-8 space-y-10">
+    <div className="seichan-container px-4 py-8 space-y-10">
       {/* Classic Masthead */}
       <section className="text-center space-y-2 pb-6 border-b border-[var(--border-hairline)]">
         <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[var(--text-title)] text-balance">
@@ -40,6 +42,23 @@ export function DirectoryView({
           <span>{totalImages} images</span>
           <span aria-hidden="true">·</span>
           <span>{totalPosts} posts</span>
+        </div>
+        <div className="pt-3 flex flex-wrap items-center justify-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onOpenOverboard('card')}
+            className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[38px] text-[13px] font-semibold bg-[var(--accent-bg)] text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] cursor-pointer"
+          >
+            Overboard (All Boards)
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenOverboard('gallery')}
+            className="px-3.5 py-2 min-h-[38px] text-[13px] font-medium border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer"
+          >
+            Global Gallery Wall
+          </button>
         </div>
       </section>
 

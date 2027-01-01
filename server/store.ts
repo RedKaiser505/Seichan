@@ -9,6 +9,7 @@ import type {
   Ban,
   Board,
   GalleryItem,
+  LoungeMessage,
   ModlogEntry,
   Post,
   Report,
@@ -18,7 +19,7 @@ import type {
   ThreadSummary,
   WordFilter,
 } from '../shared/types.js';
-import { hashPassword, ipHashPreview } from './security.js';
+import { computeThreadMask, hashPassword, ipHashPreview } from './security.js';
 import { deleteUploadIfLocal } from './media.js';
 
 interface InternalPost extends Post {
@@ -421,6 +422,8 @@ class ImageboardStore {
         tripcode TEXT,
         capcode TEXT,
         poster_id TEXT,
+        mask_name TEXT,
+        mask_color TEXT,
         comment TEXT NOT NULL DEFAULT '',
         options_json TEXT NOT NULL DEFAULT '{}',
         attachment_json TEXT,
@@ -436,6 +439,7 @@ class ImageboardStore {
 
       CREATE INDEX IF NOT EXISTS idx_posts_board_thread ON posts (board, thread_id, no);
       CREATE INDEX IF NOT EXISTS idx_posts_board_bump ON posts (board, thread_id, sticky DESC, bumped_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_posts_overboard_bump ON posts (thread_id, COALESCE(bumped_at, created_at) DESC, no DESC);
       CREATE INDEX IF NOT EXISTS idx_posts_board_media ON posts (board, media_count, created_at DESC);
 
       CREATE TABLE IF NOT EXISTS reports (
@@ -507,7 +511,28 @@ class ImageboardStore {
       );
 
       CREATE INDEX IF NOT EXISTS idx_archives_board ON archives (board, archived_at DESC);
+
+      CREATE TABLE IF NOT EXISTS lounge_messages (
+        id TEXT PRIMARY KEY,
+        ip_hash TEXT NOT NULL,
+        handle TEXT NOT NULL,
+        color TEXT NOT NULL,
+        text TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_lounge_created ON lounge_messages (created_at DESC);
     `);
+
+    // Non-destructive column migration for existing SQLite databases
+    const postCols = this.db.prepare('PRAGMA table_info(posts)').all() as Array<{ name: string }>;
+    const colSet = new Set(postCols.map((c) => c.name));
+    if (!colSet.has('mask_name')) {
+      this.db.exec('ALTER TABLE posts ADD COLUMN mask_name TEXT');
+    }
+    if (!colSet.has('mask_color')) {
+      this.db.exec('ALTER TABLE posts ADD COLUMN mask_color TEXT');
+    }
   }
 
   private runTransaction<T>(fn: () => T): T {
@@ -700,15 +725,23 @@ class ImageboardStore {
       row.attachments_json as string | null,
       undefined
     );
+    const no = Number(row.no);
+    const board = String(row.board);
+    const threadId = Number(row.thread_id);
+    const ipHash = String(row.ip_hash);
+    const fallbackMask = computeThreadMask(ipHash, board, threadId === 0 ? no : threadId);
+
     return {
-      no: Number(row.no),
-      board: String(row.board),
-      threadId: Number(row.thread_id),
+      no,
+      board,
+      threadId,
       subject: row.subject ? String(row.subject) : undefined,
       name: String(row.name || 'Anonymous'),
       tripcode: row.tripcode ? String(row.tripcode) : undefined,
       capcode: row.capcode ? (String(row.capcode) as StaffRole) : undefined,
       posterId: row.poster_id ? String(row.poster_id) : undefined,
+      maskName: row.mask_name ? String(row.mask_name) : fallbackMask.maskName,
+      maskColor: row.mask_color ? String(row.mask_color) : fallbackMask.maskColor,
       comment: String(row.comment || ''),
       options: safeJsonParse<Post['options']>(row.options_json as string, {}),
       attachment,
@@ -718,7 +751,7 @@ class ImageboardStore {
       sticky: Boolean(row.sticky),
       locked: Boolean(row.locked),
       bannedNotice: row.banned_notice ? String(row.banned_notice) : undefined,
-      ipHash: String(row.ip_hash),
+      ipHash,
     };
   }
 
@@ -968,6 +1001,83 @@ class ImageboardStore {
     return items;
   }
 
+  getOverboard(limit = 60, includeStaffPreview = false): ThreadSummary[] {
+    const opRows = this.db
+      .prepare(`
+        SELECT * FROM posts
+        WHERE thread_id = 0
+        ORDER BY COALESCE(bumped_at, created_at) DESC, no DESC
+        LIMIT ?
+      `)
+      .all(Math.min(Math.max(limit, 1), 150)) as Array<Record<string, unknown>>;
+
+    const replyStmt = this.db.prepare(`
+      SELECT * FROM posts
+      WHERE board = ? AND thread_id = ?
+      ORDER BY no ASC
+    `);
+
+    return opRows.map((opRow) => {
+      const op = this.rowToInternalPost(opRow);
+      const replyRows = replyStmt.all(op.board, op.no) as Array<Record<string, unknown>>;
+      const replies = replyRows.map((r) => this.rowToInternalPost(r));
+      const preview = replies.slice(-3);
+      const totalReplyImages = replies.reduce((sum, r) => sum + this.getPostImageCount(r), 0);
+      const previewReplyImages = preview.reduce((sum, r) => sum + this.getPostImageCount(r), 0);
+      const imageCount = this.getPostImageCount(op) + totalReplyImages;
+      const omittedPosts = Math.max(0, replies.length - preview.length);
+      const omittedImages = Math.max(0, totalReplyImages - previewReplyImages);
+
+      return {
+        op: this.stripPost(op, includeStaffPreview),
+        replies: preview.map((r) => this.stripPost(r, includeStaffPreview)),
+        replyCount: replies.length,
+        imageCount,
+        omittedPosts,
+        omittedImages,
+      };
+    });
+  }
+
+  getOverboardGallery(limit = 160): GalleryItem[] {
+    const mediaRows = this.db
+      .prepare(`
+        SELECT p.*, op.subject AS thread_subject
+        FROM posts p
+        LEFT JOIN posts op
+          ON op.board = p.board
+          AND op.no = (CASE WHEN p.thread_id = 0 THEN p.no ELSE p.thread_id END)
+        WHERE p.media_count > 0
+        ORDER BY p.created_at DESC, p.no DESC
+        LIMIT ?
+      `)
+      .all(Math.min(Math.max(limit, 1), 300)) as Array<Record<string, unknown>>;
+
+    const items: GalleryItem[] = [];
+    for (const row of mediaRows) {
+      const p = this.rowToInternalPost(row);
+      const atts = this.getPostAttachments(p);
+      const threadNo = p.threadId === 0 ? p.no : p.threadId;
+      const threadSubject = row.thread_subject ? String(row.thread_subject) : undefined;
+      atts.forEach((attachment, idx) => {
+        if (items.length < limit) {
+          items.push({
+            board: p.board,
+            threadNo,
+            threadSubject,
+            postNo: p.no,
+            postName: p.name,
+            postComment: p.comment,
+            createdAt: p.createdAt,
+            attachment,
+            attachmentIndex: idx,
+          });
+        }
+      });
+    }
+    return items;
+  }
+
   getThread(
     slug: string,
     threadNo: number,
@@ -1027,13 +1137,16 @@ class ImageboardStore {
         .prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('next_post_no', ?)")
         .run(String(no + 1));
 
+      const targetThreadNo = postInput.threadId === 0 ? no : postInput.threadId;
+      const mask = computeThreadMask(postInput.ipHash, postInput.board, targetThreadNo);
+
       this.db
         .prepare(`
           INSERT INTO posts
-            (no, board, thread_id, subject, name, tripcode, capcode, poster_id, comment,
+            (no, board, thread_id, subject, name, tripcode, capcode, poster_id, mask_name, mask_color, comment,
              options_json, attachment_json, attachments_json, media_count,
              created_at, bumped_at, sticky, locked, banned_notice, ip_hash)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `)
         .run(
           no,
@@ -1044,6 +1157,8 @@ class ImageboardStore {
           postInput.tripcode ?? null,
           postInput.capcode ?? null,
           postInput.posterId ?? null,
+          mask.maskName,
+          mask.maskColor,
           postInput.comment || '',
           JSON.stringify(postInput.options || {}),
           postInput.attachment ? JSON.stringify(postInput.attachment) : null,
@@ -1071,6 +1186,8 @@ class ImageboardStore {
       const internal: InternalPost = {
         ...postInput,
         no,
+        maskName: mask.maskName,
+        maskColor: mask.maskColor,
         createdAt: nowIso,
         ...(postInput.threadId === 0 ? { bumpedAt: nowIso, sticky: false, locked: false } : {}),
       };
@@ -1592,6 +1709,55 @@ class ImageboardStore {
     if (!existing) return false;
     this.db.prepare('DELETE FROM archives WHERE id = ?').run(id);
     return true;
+  }
+
+  // ---- The Lounge (Real-Time Global Chat) ----
+
+  getLoungeMessages(limit = 80): LoungeMessage[] {
+    const rows = this.db
+      .prepare('SELECT id, handle, color, text, created_at FROM lounge_messages ORDER BY created_at DESC LIMIT ?')
+      .all(Math.min(Math.max(limit, 1), 200)) as Array<Record<string, unknown>>;
+    return rows
+      .map((r) => ({
+        id: String(r.id),
+        handle: String(r.handle),
+        color: String(r.color),
+        text: String(r.text),
+        createdAt: String(r.created_at),
+      }))
+      .reverse();
+  }
+
+  addLoungeMessage(input: {
+    ipHash: string;
+    handle: string;
+    color: string;
+    text: string;
+  }): LoungeMessage {
+    const msg: LoungeMessage = {
+      id: `lng-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
+      handle: input.handle.slice(0, 48),
+      color: input.color.slice(0, 24),
+      text: input.text.trim().slice(0, 400),
+      createdAt: new Date().toISOString(),
+    };
+    this.runTransaction(() => {
+      this.db
+        .prepare(`
+          INSERT INTO lounge_messages (id, ip_hash, handle, color, text, created_at)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `)
+        .run(msg.id, input.ipHash, msg.handle, msg.color, msg.text, msg.createdAt);
+
+      // Keep recent 200 messages in SQLite
+      this.db.exec(`
+        DELETE FROM lounge_messages
+        WHERE id NOT IN (
+          SELECT id FROM lounge_messages ORDER BY created_at DESC LIMIT 200
+        )
+      `);
+    });
+    return msg;
   }
 }
 

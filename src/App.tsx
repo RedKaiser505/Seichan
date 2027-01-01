@@ -1,10 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bookmark, Menu, Moon, SlidersHorizontal, Sun } from 'lucide-react';
+import {
+  Bookmark,
+  Eye,
+  Maximize2,
+  Menu,
+  MessageCircle,
+  MessageSquarePlus,
+  Minimize2,
+  Moon,
+  SlidersHorizontal,
+  Sun,
+} from 'lucide-react';
 import type {
   Attachment,
   AuthSessionUser,
   Board,
   GalleryItem,
+  LoungeMessage,
   ModlogEntry,
   Post,
   Report,
@@ -22,6 +34,7 @@ import { ThreadView } from './components/ThreadView';
 import { StaffPanel } from './components/StaffPanel';
 import { ModlogView, RulesView } from './components/ModlogRulesViews';
 import { ArchiveReaderView } from './components/ArchiveReaderView';
+import { LoungePanel } from './components/LoungePanel';
 import {
   ChanXSettingsModal,
   ImageHoverPreview,
@@ -43,14 +56,30 @@ import {
   PWAInstallGuideModal,
 } from './components/PWAInstall';
 
+type BoardViewMode = 'index' | 'card' | 'catalog' | 'gallery';
+
 type Route =
   | { page: 'directory' }
-  | { page: 'board'; slug: string; view: 'index' | 'catalog' | 'gallery' }
+  | { page: 'overboard'; view: BoardViewMode }
+  | { page: 'board'; slug: string; view: BoardViewMode }
   | { page: 'thread'; slug: string; id: number }
   | { page: 'archive' }
   | { page: 'modlog' }
   | { page: 'rules' }
   | { page: 'staff' };
+
+const OVERBOARD_BOARD: Board = {
+  slug: 'over',
+  title: 'Overboard',
+  subtitle: 'Live unified feed of recent themes and media across all boards',
+  rules: [],
+  bumpLimit: 250,
+  imageRequired: false,
+  posterIdsEnabled: true,
+  maxFileSizeMb: 6,
+  threadCount: 0,
+  postCount: 0,
+};
 
 const HIDDEN_STORAGE_KEY = 'vichan_next_hidden_posts';
 const THEME_STORAGE_KEY = 'seichan_theme_v2';
@@ -128,6 +157,11 @@ export default function App() {
   const pwa = usePWAInstall();
   const [watcherOpen, setWatcherOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [loungeOpen, setLoungeOpen] = useState(false);
+  const [loungeMessages, setLoungeMessages] = useState<LoungeMessage[]>([]);
+  const [loungeIdentity, setLoungeIdentity] = useState<{ handle: string; color: string } | null>(null);
+  const [viewerCount, setViewerCount] = useState(1);
+  const [loungeUnread, setLoungeUnread] = useState(0);
   const [archiveSignal, setArchiveSignal] = useState(0);
   const [imagePreview, setImagePreview] = useState<{
     post: Post;
@@ -151,6 +185,11 @@ export default function App() {
       // Non-fatal
     }
   }, [theme]);
+
+  // Sync Container (1220px) vs Full Width mode class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('layout-wide', ext.prefs.wideLayout);
+  }, [ext.prefs.wideLayout]);
 
   // Show unread watched thread count in tab title when enabled
   useEffect(() => {
@@ -192,6 +231,22 @@ export default function App() {
       setReports(res.reports);
     } catch {
       // Ignore unauthorized
+    }
+  }, []);
+
+  const loadOverboard = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const res = await api.getOverboard();
+      setBoards(res.boards);
+      setActiveBoard(OVERBOARD_BOARD);
+      setCatalogThreads(res.threads);
+      setGalleryItems(res.items);
+    } catch (err) {
+      setLoadError((err as Error).message || 'Could not load overboard.');
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -237,10 +292,22 @@ export default function App() {
     }
   }, []);
 
+  const refreshLounge = useCallback(async () => {
+    try {
+      const res = await api.getLounge();
+      setLoungeMessages(res.messages);
+      setLoungeIdentity(res.identity);
+      setViewerCount(res.viewerCount);
+    } catch {
+      // Non-fatal
+    }
+  }, []);
+
   useEffect(() => {
     refreshBoards();
     refreshModlog();
-  }, [refreshBoards, refreshModlog]);
+    refreshLounge();
+  }, [refreshBoards, refreshModlog, refreshLounge]);
 
   // Honor PWA manifest shortcut launch params (/?view=gallery, /?view=catalog, /?page=archive)
   useEffect(() => {
@@ -271,6 +338,7 @@ export default function App() {
   // Active WebSocket room subscriptions based on route
   const wsRooms = useMemo(() => {
     const rooms = ['global'];
+    if (route.page === 'overboard') rooms.push('overboard');
     if (route.page === 'board') rooms.push(`board:${route.slug}`);
     if (route.page === 'thread') {
       rooms.push(`board:${route.slug}`);
@@ -281,6 +349,23 @@ export default function App() {
 
   const handleWsMessage = useCallback(
     (msg: WsServerMessage) => {
+      if (msg.type === 'connected' || msg.type === 'presence:updated') {
+        setViewerCount(msg.viewerCount);
+        return;
+      }
+
+      if (msg.type === 'lounge:created') {
+        setLoungeMessages((prev) =>
+          prev.some((m) => m.id === msg.message.id)
+            ? prev
+            : [...prev, msg.message].slice(-100)
+        );
+        if (!loungeOpen) {
+          setLoungeUnread((n) => Math.min(99, n + 1));
+        }
+        return;
+      }
+
       if (msg.type === 'boards:updated') {
         refreshBoards();
         return;
@@ -348,9 +433,12 @@ export default function App() {
           setHighlightedPostNo((curr) => (curr === msg.post.no ? null : curr));
         }, 1700);
 
-        // Update live board catalog / index idempotently
+        // Update live board or overboard catalog / index idempotently
+        const matchesBoardFeed =
+          (route.page === 'board' && route.slug === msg.board) ||
+          route.page === 'overboard';
         setCatalogThreads((prev) => {
-          if (route.page !== 'board' || route.slug !== msg.board) return prev;
+          if (!matchesBoardFeed) return prev;
           if (msg.post.threadId === 0) {
             if (prev.some((t) => t.op.no === msg.post.no)) return prev;
             const summary: ThreadSummary = {
@@ -364,7 +452,7 @@ export default function App() {
             return [summary, ...prev];
           }
           return prev.map((t) => {
-            if (t.op.no !== msg.threadId) return t;
+            if (t.op.no !== msg.threadId || t.op.board !== msg.board) return t;
             if (t.replies.some((r) => r.no === msg.post.no)) return t;
             const nextReplies = [...t.replies, msg.post].slice(-3);
             return {
@@ -380,8 +468,8 @@ export default function App() {
           });
         });
 
-        // Update live board gallery wall idempotently
-        if (route.page === 'board' && route.slug === msg.board && addedImgs > 0) {
+        // Update live board or overboard gallery wall idempotently
+        if (matchesBoardFeed && addedImgs > 0) {
           const threadNo = msg.post.threadId === 0 ? msg.post.no : msg.post.threadId;
           setGalleryItems((prev) => {
             const seen = new Set(prev.map((it) => `${it.postNo}:${it.attachment.filename}`));
@@ -508,7 +596,7 @@ export default function App() {
         );
       }
     },
-    [notify, refreshBoards, route, ext.bumpWatchedCount]
+    [notify, refreshBoards, route, ext.bumpWatchedCount, loungeOpen]
   );
 
   const wsStatus = useRealtime({
@@ -534,11 +622,19 @@ export default function App() {
     [route, threadDetail, catalogThreads]
   );
 
-  function openBoard(slug: string, view: 'index' | 'catalog' | 'gallery' = 'index') {
+  function openBoard(slug: string, view: BoardViewMode = 'index') {
     setHoverPreview(null);
     setImagePreview(null);
     setRoute({ page: 'board', slug, view });
     loadBoard(slug);
+    window.scrollTo({ top: 0 });
+  }
+
+  function openOverboard(view: BoardViewMode = 'card') {
+    setHoverPreview(null);
+    setImagePreview(null);
+    setRoute({ page: 'overboard', view });
+    loadOverboard();
     window.scrollTo({ top: 0 });
   }
 
@@ -607,7 +703,7 @@ export default function App() {
     <div className="min-h-screen flex flex-col">
       {/* Strict 3-Zone Top Bar Contract (compact 52px sticky bar on mobile) */}
       <header className="sticky top-0 z-30 bg-[var(--bg-header)] border-b border-[var(--border-hairline)]">
-        <div className="max-w-[1280px] mx-auto px-4 h-[52px] flex items-center justify-between gap-4 md:gap-8">
+        <div className="seichan-container px-4 h-[52px] flex items-center justify-between gap-4 md:gap-8">
           {/* Zone 1: Single-line brand wordmark */}
           <button
             type="button"
@@ -631,6 +727,15 @@ export default function App() {
               }`}
             >
               Boards
+            </button>
+            <button
+              type="button"
+              onClick={() => openOverboard('card')}
+              className={`hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer ${
+                route.page === 'overboard' ? 'text-[var(--text-title)] font-semibold' : ''
+              }`}
+            >
+              Overboard
             </button>
             <button
               type="button"
@@ -677,15 +782,6 @@ export default function App() {
               }`}
             >
               Modlog
-            </button>
-            <button
-              type="button"
-              onClick={() => setRoute({ page: 'rules' })}
-              className={`hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer ${
-                route.page === 'rules' ? 'text-[var(--text-title)] font-semibold' : ''
-              }`}
-            >
-              Rules
             </button>
             <button
               type="button"
@@ -750,7 +846,7 @@ export default function App() {
 
         {/* Desktop Classic Compact Board Jump Strip */}
         <div className="hidden md:block bg-[var(--bg-surface-alt)] border-t border-[var(--border-hairline)]">
-          <div className="max-w-[1280px] mx-auto px-4 h-[30px] flex items-center gap-3 overflow-x-auto text-[12px] font-mono-tabular">
+          <div className="seichan-container px-4 h-[30px] flex items-center gap-3 overflow-x-auto text-[12px] font-mono-tabular">
             <span className="text-[var(--text-muted)] shrink-0">[</span>
             {boards.map((b, i) => (
               <React.Fragment key={b.slug}>
@@ -776,6 +872,20 @@ export default function App() {
             <div className="ml-auto flex items-center gap-3 font-sans shrink-0">
               <button
                 type="button"
+                onClick={() => {
+                  setLoungeOpen(true);
+                  setLoungeUnread(0);
+                }}
+                className="inline-flex items-center gap-1 text-[12px] text-[var(--text-link)] hover:text-[var(--text-link-hover)] hover:underline whitespace-nowrap cursor-pointer"
+                title="Open The Lounge real-time global chat"
+              >
+                <MessageCircle className="w-3 h-3" />
+                <span>
+                  Lounge{loungeUnread > 0 ? ` (${loungeUnread})` : ''}
+                </span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setWatcherOpen((v) => !v)}
                 className="inline-flex items-center gap-1 text-[12px] text-[var(--text-link)] hover:text-[var(--text-link-hover)] hover:underline whitespace-nowrap cursor-pointer"
                 title="Toggle live Thread Watcher (shortcut: W)"
@@ -784,6 +894,52 @@ export default function App() {
                 <span>
                   Watch{ext.totalUnreadWatched > 0 ? ` (+${ext.totalUnreadWatched})` : ext.watched.length > 0 ? ` (${ext.watched.length})` : ''}
                 </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => ext.updatePref('wideLayout', !ext.prefs.wideLayout)}
+                className="inline-flex items-center gap-1 text-[12px] text-[var(--text-link)] hover:text-[var(--text-link-hover)] hover:underline whitespace-nowrap cursor-pointer"
+                title={
+                  ext.prefs.wideLayout
+                    ? 'Switch to centered 1220px Container layout'
+                    : 'Expand to Full Width layout'
+                }
+              >
+                {ext.prefs.wideLayout ? (
+                  <Minimize2 className="w-3 h-3" />
+                ) : (
+                  <Maximize2 className="w-3 h-3" />
+                )}
+                <span>{ext.prefs.wideLayout ? 'Full Width' : 'Container'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !ext.prefs.lurkerMode;
+                  ext.updatePref('lurkerMode', next);
+                  notify(
+                    next
+                      ? 'Lurker mode on — read-only browsing (all reply boxes hidden).'
+                      : 'Poster mode on — reply and upload controls restored.'
+                  );
+                }}
+                className={`inline-flex items-center gap-1 text-[12px] hover:underline whitespace-nowrap cursor-pointer ${
+                  ext.prefs.lurkerMode
+                    ? 'font-semibold text-[var(--text-subject)]'
+                    : 'text-[var(--text-link)] hover:text-[var(--text-link-hover)]'
+                }`}
+                title={
+                  ext.prefs.lurkerMode
+                    ? 'Currently in Read-Only Lurker Mode — click to show reply & posting controls'
+                    : 'Switch to Read-Only Lurker Mode (hides all reply & upload controls)'
+                }
+              >
+                {ext.prefs.lurkerMode ? (
+                  <Eye className="w-3 h-3" />
+                ) : (
+                  <MessageSquarePlus className="w-3 h-3" />
+                )}
+                <span>{ext.prefs.lurkerMode ? 'Lurker (RO)' : 'Poster'}</span>
               </button>
               <button
                 type="button"
@@ -841,12 +997,12 @@ export default function App() {
       {/* Main Content */}
       <main className="flex-1">
         {loading && !threadDetail && route.page !== 'directory' && (
-          <div className="max-w-[1120px] mx-auto px-4 py-12 text-center text-[13.5px] text-[var(--text-muted)]">
+          <div className="seichan-container px-4 py-12 text-center text-[13.5px] text-[var(--text-muted)]">
             Loading…
           </div>
         )}
 
-        {loadError && (route.page === 'board' || route.page === 'thread') && (
+        {loadError && (route.page === 'board' || route.page === 'overboard' || route.page === 'thread') && (
           <div className="max-w-[560px] mx-auto px-4 py-12 text-center space-y-3">
             <p className="text-[14px] text-[var(--text-danger)] m-0">{loadError}</p>
             <button
@@ -864,11 +1020,56 @@ export default function App() {
             boards={boards}
             modlog={modlog}
             onOpenBoard={openBoard}
+            onOpenOverboard={openOverboard}
             onOpenModlog={() => {
               setRoute({ page: 'modlog' });
               refreshModlog();
             }}
             onOpenRules={() => setRoute({ page: 'rules' })}
+          />
+        )}
+
+        {route.page === 'overboard' && !loadError && (
+          <BoardView
+            board={OVERBOARD_BOARD}
+            isOverboard
+            threads={catalogThreads}
+            galleryItems={galleryItems}
+            viewMode={route.view}
+            hiddenPosts={hiddenPosts}
+            staffUser={staffUser}
+            prefs={ext.prefs}
+            wideLayout={ext.prefs.wideLayout}
+            onToggleWideLayout={() => ext.updatePref('wideLayout', !ext.prefs.wideLayout)}
+            myPosts={ext.myPosts}
+            isWatching={ext.isWatching}
+            onToggleWatch={ext.toggleWatch}
+            matchesClientFilter={ext.matchesClientFilter}
+            onPostCreated={(postNo) => ext.recordMyPost(postNo)}
+            onChangeView={(view) => setRoute({ page: 'overboard', view })}
+            onOpenThread={(id, scrollTo, boardSlug) =>
+              openThread(boardSlug || currentBoardSlug, id, scrollTo)
+            }
+            onToggleHide={handleToggleHide}
+            onReport={(post) => setReportPost(post)}
+            onOpenLightbox={openPostLightbox}
+            onOpenGalleryLightbox={(items, index) =>
+              setLightbox({
+                items: items.map(galleryItemToLightbox),
+                index,
+              })
+            }
+            onStaffDelete={handleStaffDelete}
+            onStaffBan={(post) => setBanPost(post)}
+            onStaffToggleFlag={handleStaffToggleFlag}
+            onQuoteHover={(postNo, rect) => {
+              const post = lookupPost(postNo);
+              if (post) setHoverPreview({ post, rect });
+            }}
+            onQuoteLeave={() => setHoverPreview(null)}
+            onImageHover={(post, rect) => setImagePreview({ post, rect })}
+            onImageLeave={() => setImagePreview(null)}
+            onNotify={notify}
           />
         )}
 
@@ -881,6 +1082,8 @@ export default function App() {
             hiddenPosts={hiddenPosts}
             staffUser={staffUser}
             prefs={ext.prefs}
+            wideLayout={ext.prefs.wideLayout}
+            onToggleWideLayout={() => ext.updatePref('wideLayout', !ext.prefs.wideLayout)}
             myPosts={ext.myPosts}
             isWatching={ext.isWatching}
             onToggleWatch={ext.toggleWatch}
@@ -892,7 +1095,9 @@ export default function App() {
               }
             }}
             onChangeView={(view) => setRoute({ page: 'board', slug: route.slug, view })}
-            onOpenThread={(id, scrollTo) => openThread(route.slug, id, scrollTo)}
+            onOpenThread={(id, scrollTo, boardSlug) =>
+              openThread(boardSlug || route.slug, id, scrollTo)
+            }
             onToggleHide={handleToggleHide}
             onReport={(post) => setReportPost(post)}
             onOpenLightbox={openPostLightbox}
@@ -924,6 +1129,10 @@ export default function App() {
             staffUser={staffUser}
             wsStatus={wsStatus}
             prefs={ext.prefs}
+            wideLayout={ext.prefs.wideLayout}
+            threadStyle={ext.prefs.threadStyle}
+            onChangeThreadStyle={(style) => ext.updatePref('threadStyle', style)}
+            onToggleWideLayout={() => ext.updatePref('wideLayout', !ext.prefs.wideLayout)}
             myPosts={ext.myPosts}
             isWatched={ext.isWatching(threadDetail.board.slug, threadDetail.op.no)}
             matchesClientFilter={ext.matchesClientFilter}
@@ -1050,6 +1259,13 @@ export default function App() {
           >
             Staff Console
           </button>
+          {' · '}
+          <a
+            href="/noscript"
+            className="text-[var(--text-link)] hover:underline"
+          >
+            No-JS Mode
+          </a>
           {!pwa.isInstalled && (
             <>
               {' · '}
@@ -1152,13 +1368,21 @@ export default function App() {
         }
         activePage={route.page}
         theme={theme}
+        wideLayout={ext.prefs.wideLayout}
+        lurkerMode={ext.prefs.lurkerMode}
         staffUser={staffUser}
         unreadWatched={ext.totalUnreadWatched}
+        loungeUnread={loungeUnread}
         onClose={() => setMobileNavOpen(false)}
         onGoDirectory={() => {
           setRoute({ page: 'directory' });
           refreshBoards();
           refreshModlog();
+        }}
+        onOpenOverboard={() => openOverboard('card')}
+        onOpenLounge={() => {
+          setLoungeOpen(true);
+          setLoungeUnread(0);
         }}
         onOpenBoard={openBoard}
         onOpenArchive={() => {
@@ -1174,6 +1398,16 @@ export default function App() {
         onOpenRules={() => setRoute({ page: 'rules' })}
         onOpenStaff={() => setRoute({ page: 'staff' })}
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+        onToggleWideLayout={() => ext.updatePref('wideLayout', !ext.prefs.wideLayout)}
+        onToggleLurkerMode={() => {
+          const next = !ext.prefs.lurkerMode;
+          ext.updatePref('lurkerMode', next);
+          notify(
+            next
+              ? 'Lurker mode on — read-only browsing.'
+              : 'Poster mode on — reply controls restored.'
+          );
+        }}
         installSection={
           !pwa.isInstalled ? (
             <PWAInstallButton
@@ -1184,6 +1418,24 @@ export default function App() {
             />
           ) : undefined
         }
+      />
+
+      <LoungePanel
+        open={loungeOpen}
+        messages={loungeMessages}
+        identity={loungeIdentity}
+        viewerCount={viewerCount}
+        wsStatus={wsStatus}
+        onSend={async (text) => {
+          const res = await api.sendLoungeMessage(text);
+          setLoungeIdentity(res.identity);
+          setLoungeMessages((prev) =>
+            prev.some((m) => m.id === res.message.id)
+              ? prev
+              : [...prev, res.message].slice(-100)
+          );
+        }}
+        onClose={() => setLoungeOpen(false)}
       />
 
       <PWAInstallBanner pwa={pwa} onNotify={notify} />

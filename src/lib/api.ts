@@ -8,6 +8,7 @@ import type {
   ChallengePayload,
   CreatePostInput,
   GalleryItem,
+  LoungeMessage,
   ModlogEntry,
   Post,
   Report,
@@ -88,6 +89,19 @@ async function requestJson<T>(
 
 export const api = {
   getBoards: () => requestJson<{ boards: Board[] }>('/api/boards.json'),
+  getOverboard: () =>
+    requestJson<{ boards: Board[]; threads: ThreadSummary[]; items: GalleryItem[] }>('/api/overboard.json'),
+  getLounge: () =>
+    requestJson<{
+      messages: LoungeMessage[];
+      identity: { handle: string; color: string };
+      viewerCount: number;
+    }>('/api/lounge'),
+  sendLoungeMessage: (text: string) =>
+    requestJson<{ message: LoungeMessage; identity: { handle: string; color: string } }>('/api/lounge', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
   getCatalog: (board: string) =>
     requestJson<{ board: Board; threads: ThreadSummary[] }>(`/api/${encodeURIComponent(board)}/catalog.json`),
   getBoardGallery: (board: string) =>

@@ -319,7 +319,7 @@ export function ArchiveReaderView({
   }
 
   return (
-    <div className="max-w-[1160px] mx-auto px-4 py-8 space-y-5">
+    <div className="seichan-container px-4 py-8 space-y-5">
       <header className="pb-4 border-b border-[var(--border-hairline)]">
         <h1 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text-title)] m-0">
           Archive &amp; Chan Reader

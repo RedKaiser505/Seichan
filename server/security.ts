@@ -34,6 +34,61 @@ export function computeDailyPosterId(ipHash: string, boardSlug: string): string 
   return digest.slice(0, 8);
 }
 
+const MASK_ADJECTIVES = [
+  'Cobalt', 'Crimson', 'Amber', 'Slate', 'Silver', 'Jade',
+  'Onyx', 'Coral', 'Indigo', 'Copper', 'Moss', 'Ivory',
+  'Scarlet', 'Ashen', 'Violet', 'Cedar', 'Ochre', 'Teal',
+  'Obsidian', 'Velvet', 'Copper', 'Frost', 'Saffron', 'Bronze',
+];
+
+const MASK_ANIMALS = [
+  'Owl', 'Fox', 'Lynx', 'Otter', 'Crow', 'Heron',
+  'Koi', 'Crane', 'Hare', 'Wren', 'Badger', 'Moth',
+  'Falcon', 'Seal', 'Stoat', 'Newt', 'Finch', 'Ibis',
+  'Raven', 'Pike', 'Vole', 'Mink', 'Swan', 'Bison',
+];
+
+const MASK_PALETTE = [
+  '#38bdf8', '#f87171', '#fbbf24', '#a78bfa', '#34d399', '#fb7185',
+  '#60a5fa', '#f97316', '#2dd4bf', '#c084fc', '#4ade80', '#e879f9',
+];
+
+/**
+ * Everiot-style thread-scoped anonymous mask identity.
+ * Consistent within a single thread so replies can be followed visually,
+ * but completely uncorrelated across different threads or boards.
+ */
+export function computeThreadMask(
+  ipHash: string,
+  boardSlug: string,
+  threadNo: number
+): { maskName: string; maskColor: string } {
+  const digest = crypto
+    .createHmac('sha256', IP_HASH_SECRET)
+    .update(`mask:${boardSlug}:${threadNo}:${ipHash}`)
+    .digest();
+  const adj = MASK_ADJECTIVES[digest[0] % MASK_ADJECTIVES.length];
+  const animal = MASK_ANIMALS[digest[1] % MASK_ANIMALS.length];
+  const maskColor = MASK_PALETTE[digest[2] % MASK_PALETTE.length];
+  return { maskName: `${adj} ${animal}`, maskColor };
+}
+
+/**
+ * Daily rotating anonymous handle for The Lounge global WebSocket chat.
+ */
+export function computeLoungeIdentity(ipHash: string): { handle: string; color: string } {
+  const dayKey = new Date().toISOString().slice(0, 10);
+  const digest = crypto
+    .createHmac('sha256', IP_HASH_SECRET)
+    .update(`lounge:${dayKey}:${ipHash}`)
+    .digest();
+  const adj = MASK_ADJECTIVES[digest[0] % MASK_ADJECTIVES.length];
+  const animal = MASK_ANIMALS[digest[1] % MASK_ANIMALS.length];
+  const tag = digest.subarray(3, 5).toString('hex').slice(0, 3);
+  const color = MASK_PALETTE[digest[2] % MASK_PALETTE.length];
+  return { handle: `${adj} ${animal} #${tag}`, color };
+}
+
 /**
  * Secure replacement for legacy single-DES 8-char crypt() tripcodes.
  * - `Name#pass` produces `!` + 10-char salted SHA-256 base64url digest.

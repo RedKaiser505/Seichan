@@ -10,7 +10,12 @@ import {
   Trash2,
   Unlock,
 } from 'lucide-react';
-import type { Attachment, AuthSessionUser, Post } from '../../shared/types';
+import type {
+  Attachment,
+  AuthSessionUser,
+  Post,
+  ThreadStyle,
+} from '../../shared/types';
 import {
   formatBytes,
   formatDuration,
@@ -25,6 +30,7 @@ import { FormattedComment } from '../lib/markup';
 interface PostCardProps {
   post: Post;
   isOp?: boolean;
+  threadStyle?: ThreadStyle;
   backlinks?: number[];
   knownPostNos?: Set<number>;
   myPostNos?: Set<number>;
@@ -35,6 +41,8 @@ interface PostCardProps {
   relativeTimestamps?: boolean;
   compactMode?: boolean;
   forceExpanded?: boolean;
+  showThreadMasks?: boolean;
+  showBoardTag?: boolean;
   staffUser?: AuthSessionUser | null;
   onQuoteNumber: (postNo: number) => void;
   onQuoteClick: (postNo: number) => void;
@@ -54,6 +62,7 @@ interface PostCardProps {
 export function PostImage({
   post,
   expanded,
+  threadStyle = 'classic',
   onToggleExpand,
   onOpenLightbox,
   onImageHover,
@@ -61,6 +70,7 @@ export function PostImage({
 }: {
   post: Post;
   expanded: boolean;
+  threadStyle?: ThreadStyle;
   onToggleExpand: () => void;
   onOpenLightbox?: (post: Post, attachment?: Attachment) => void;
   onImageHover?: (post: Post, rect: DOMRect) => void;
@@ -71,6 +81,7 @@ export function PostImage({
   const att = post.attachment;
   if (!att) return null;
   const isVideo = isVideoAttachment(att);
+  const isFeed = threadStyle === 'feed';
 
   if (failed) {
     return (
@@ -86,7 +97,11 @@ export function PostImage({
       <div className={expanded ? 'w-full mb-2' : 'float-none sm:float-left sm:mr-4 mb-2 shrink-0'}>
         <div
           className={`relative border border-[var(--border-hairline)] bg-black overflow-hidden ${
-            expanded ? 'max-w-full' : 'max-w-[260px] sm:max-w-[240px]'
+            expanded
+              ? 'max-w-full'
+              : isFeed
+                ? 'max-w-[320px] sm:max-w-[340px]'
+                : 'max-w-[260px] sm:max-w-[240px]'
           }`}
         >
           {!spoilerRevealed ? (
@@ -111,7 +126,9 @@ export function PostImage({
               className={`block ${
                 expanded
                   ? 'max-w-full max-h-[75vh] w-auto h-auto'
-                  : 'max-w-[260px] sm:max-w-[240px] max-h-[210px] w-auto h-auto'
+                  : isFeed
+                    ? 'max-w-[320px] sm:max-w-[340px] max-h-[280px] w-auto h-auto'
+                    : 'max-w-[260px] sm:max-w-[240px] max-h-[210px] w-auto h-auto'
               }`}
             />
           )}
@@ -157,7 +174,11 @@ export function PostImage({
         }}
         onMouseLeave={() => onImageLeave?.()}
         className={`group block text-left cursor-pointer border border-[var(--border-hairline)] bg-[var(--bg-input)] overflow-hidden transition-transform duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-bg)] ${
-          expanded ? 'max-w-full' : 'max-w-[220px] sm:max-w-[200px]'
+          expanded
+            ? 'max-w-full'
+            : isFeed
+              ? 'max-w-[280px] sm:max-w-[300px]'
+              : 'max-w-[220px] sm:max-w-[200px]'
         }`}
         title={
           !spoilerRevealed
@@ -176,7 +197,9 @@ export function PostImage({
           className={`block transition-opacity duration-150 ${
             expanded
               ? 'max-w-full max-h-[75vh] w-auto h-auto object-contain'
-              : 'w-auto h-auto max-w-[220px] sm:max-w-[200px] max-h-[190px] object-cover'
+              : isFeed
+                ? 'w-auto h-auto max-w-[280px] sm:max-w-[300px] max-h-[260px] object-cover'
+                : 'w-auto h-auto max-w-[220px] sm:max-w-[200px] max-h-[190px] object-cover'
           } ${!spoilerRevealed ? 'blur-xl scale-105 opacity-70' : ''}`}
         />
         {!spoilerRevealed && (
@@ -290,6 +313,7 @@ function MultiPostImages({
 export function PostCard({
   post,
   isOp = false,
+  threadStyle = 'classic',
   backlinks = [],
   knownPostNos,
   myPostNos,
@@ -300,6 +324,8 @@ export function PostCard({
   relativeTimestamps = false,
   compactMode = false,
   forceExpanded = false,
+  showThreadMasks = true,
+  showBoardTag = false,
   staffUser,
   onQuoteNumber,
   onQuoteClick,
@@ -364,24 +390,59 @@ export function PostCard({
     );
   }
 
-  const wrapperClass = isOp
-    ? `${compactMode ? 'p-2.5' : 'p-3 sm:p-4'} border border-transparent ${highlighted ? 'post-flash border-[var(--highlight-border)]' : ''}`
-    : `inline-block w-full sm:w-auto sm:min-w-[340px] max-w-full ${
-        compactMode ? 'px-2.5 py-1.5' : 'px-3.5 py-2.5'
-      } bg-[var(--bg-surface)] border border-[var(--border-hairline)] ${
-        highlighted ? 'post-flash' : ''
-      }`;
+  const wrapperClass = (() => {
+    const padOp = compactMode ? 'p-2.5' : 'p-3.5 sm:p-4';
+    const padReply = compactMode ? 'px-2.5 py-1.5' : 'px-3.5 py-2.5';
+    const flashClass = highlighted ? 'post-flash' : '';
+
+    if (threadStyle === 'wide') {
+      return isOp
+        ? `w-full ${padOp} bg-[var(--bg-surface-alt)]/55 border border-[var(--border-hairline)] ${flashClass}`
+        : `w-full ${compactMode ? 'px-3 py-2' : 'px-4 py-3'} bg-[var(--bg-surface)] border border-[var(--border-hairline)] ${flashClass}`;
+    }
+    if (threadStyle === 'feed') {
+      return isOp
+        ? `w-full ${compactMode ? 'p-3' : 'p-4'} bg-[var(--bg-surface)] border border-[var(--border-strong)] ${flashClass}`
+        : `w-full ${compactMode ? 'p-3' : 'p-4'} bg-[var(--bg-surface)] border border-[var(--border-hairline)] ${flashClass}`;
+    }
+    if (threadStyle === 'split') {
+      return isOp
+        ? `w-full ${compactMode ? 'p-3' : 'p-3.5'} bg-[var(--bg-surface)] border border-[var(--border-hairline)] ${flashClass}`
+        : `w-full ${padReply} bg-[var(--bg-surface)] border border-[var(--border-hairline)] ${flashClass}`;
+    }
+    // Classic Futaba/vichan layout
+    return isOp
+      ? `${compactMode ? 'p-2.5' : 'p-3 sm:p-4'} border border-transparent ${highlighted ? 'post-flash border-[var(--highlight-border)]' : ''}`
+      : `inline-block w-full sm:w-auto sm:min-w-[340px] max-w-full ${padReply} bg-[var(--bg-surface)] border border-[var(--border-hairline)] ${flashClass}`;
+  })();
 
   return (
     <article id={`p${post.no}`} className={wrapperClass}>
       {/* Metadata Header — Zero-pill clean unboxed typography */}
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] mb-1.5">
+        {showBoardTag && (
+          <span className="font-mono-tabular text-[12px] font-semibold text-[var(--text-link)]">
+            /{post.board}/
+          </span>
+        )}
         {post.subject && (
           <span className="font-semibold text-[var(--text-subject)]">{post.subject}</span>
         )}
         <span className="font-semibold text-[var(--text-name)]">{post.name}</span>
         {isYou && (
           <span className="text-[11.5px] font-semibold text-[var(--text-title)]">(You)</span>
+        )}
+        {showThreadMasks && post.maskName && (
+          <span
+            className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--text-muted)]"
+            title="Per-thread anonymous mask (rotates across threads)"
+          >
+            <span
+              className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ backgroundColor: post.maskColor || '#38bdf8' }}
+            />
+            <span>{post.maskName}</span>
+          </span>
         )}
         {post.tripcode && (
           <span className="font-mono-tabular text-[12px] text-[var(--text-name)] opacity-90">
@@ -564,6 +625,7 @@ export function PostCard({
           <PostImage
             post={post}
             expanded={isImgExpanded}
+            threadStyle={threadStyle}
             onToggleExpand={() => setExpanded((v) => !v)}
             onOpenLightbox={onOpenLightbox}
             onImageHover={onImageHover}
@@ -571,7 +633,11 @@ export function PostCard({
           />
         )}
 
-        <div className="text-[var(--text-primary)]">
+        <div
+          className={`text-[var(--text-primary)] ${
+            threadStyle === 'wide' ? 'max-w-[78ch]' : ''
+          }`}
+        >
           <FormattedComment
             comment={post.comment}
             knownPostNos={knownPostNos}

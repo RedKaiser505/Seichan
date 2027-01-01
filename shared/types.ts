@@ -1,4 +1,5 @@
 export type StaffRole = 'janitor' | 'mod' | 'admin';
+export type ThreadStyle = 'classic' | 'wide' | 'feed' | 'split';
 
 export interface Attachment {
   filename: string; // Stored filename or local /src/assets path
@@ -24,6 +25,8 @@ export interface Post {
   tripcode?: string;
   capcode?: StaffRole;
   posterId?: string; // Daily rotating HMAC ID per board
+  maskName?: string; // Per-thread anonymous mask identity (Everiot-style)
+  maskColor?: string;
   comment: string;
   options: {
     sage?: boolean;
@@ -199,13 +202,23 @@ export type WsClientMessage =
   | { type: 'auth'; token: string }
   | { type: 'ping' };
 
+export interface LoungeMessage {
+  id: string;
+  handle: string;
+  color: string;
+  text: string;
+  createdAt: string;
+}
+
 export type WsServerMessage =
   | { type: 'connected'; viewerCount: number }
+  | { type: 'presence:updated'; viewerCount: number }
   | { type: 'auth:ok'; user: AuthSessionUser }
   | { type: 'auth:error'; message: string }
   | { type: 'post:created'; board: string; threadId: number; post: Post }
   | { type: 'post:deleted'; board: string; threadId: number; postNo: number; isThread: boolean }
   | { type: 'thread:updated'; board: string; threadId: number; sticky?: boolean; locked?: boolean; bannedNotice?: string; postNo?: number }
+  | { type: 'lounge:created'; message: LoungeMessage }
   | { type: 'report:created'; report: Report }
   | { type: 'report:resolved'; reportId: string; status: Report['status']; resolvedBy: string }
   | { type: 'modlog:created'; entry: ModlogEntry }
@@ -262,5 +275,9 @@ export interface ExtensionPrefs {
   keyboardShortcuts: boolean;
   autoQuoteSelection: boolean;
   autoWatchOnReply: boolean;
+  threadMasks: boolean;
+  wideLayout: boolean;
+  threadStyle: ThreadStyle;
+  lurkerMode: boolean;
 }
 

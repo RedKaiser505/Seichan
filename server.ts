@@ -17,6 +17,7 @@ import {
   checkDuplicateFlood,
   checkRateLimit,
   computeDailyPosterId,
+  computeLoungeIdentity,
   createSessionToken,
   hasRole,
   hashIp,
@@ -33,6 +34,11 @@ import {
   processAndSaveUpload,
   resolveSafeUploadPath,
 } from './server/media.js';
+import {
+  renderNoscriptBoard,
+  renderNoscriptDirectory,
+  renderNoscriptThread,
+} from './server/noscript.js';
 import { store } from './server/store.js';
 
 dotenv.config();
@@ -207,6 +213,7 @@ wss.on('connection', (ws) => {
   wsClients.set(ws, state);
 
   sendWs(ws, { type: 'connected', viewerCount: wsClients.size });
+  broadcastAll({ type: 'presence:updated', viewerCount: wsClients.size });
 
   ws.on('pong', () => {
     state.alive = true;
@@ -257,6 +264,7 @@ wss.on('connection', (ws) => {
 
   ws.on('close', () => {
     wsClients.delete(ws);
+    broadcastAll({ type: 'presence:updated', viewerCount: wsClients.size });
   });
 });
 
@@ -277,6 +285,104 @@ wsHeartbeat.unref();
 // ---- Public vichan-compatible Read-Only JSON API ----
 app.get('/api/boards.json', (_req, res) => {
   res.json({ boards: store.getBoards() });
+});
+
+app.get('/api/overboard.json', (req: AuthedRequest, res) => {
+  const staff = getSessionFromToken(extractBearer(req));
+  res.json({
+    boards: store.getBoards(),
+    threads: store.getOverboard(60, Boolean(staff)),
+    items: store.getOverboardGallery(160),
+  });
+});
+
+// ---- The Lounge (Real-Time WebSocket + SQLite Global Chat) ----
+app.get('/api/lounge', (req, res) => {
+  const ipHash = getRequestIpHash(req);
+  res.json({
+    messages: store.getLoungeMessages(80),
+    identity: computeLoungeIdentity(ipHash),
+    viewerCount: wsClients.size,
+  });
+});
+
+app.post('/api/lounge', (req, res) => {
+  const ipHash = getRequestIpHash(req);
+  const activeBan = store.findActiveBan(ipHash, 'global');
+  if (activeBan) {
+    res.status(403).json({ error: `You are banned globally: ${activeBan.reason}` });
+    return;
+  }
+  if (!checkRateLimit(`lounge:${ipHash}`, 15, 30_000)) {
+    res.status(429).json({ error: 'Slow down a little in The Lounge.' });
+    return;
+  }
+
+  const rawText = String(req.body?.text || '').replace(/\s+/g, ' ').trim();
+  if (!rawText) {
+    res.status(400).json({ error: 'Write a short message to send.' });
+    return;
+  }
+  if (rawText.length > 400) {
+    res.status(400).json({ error: 'Lounge messages are limited to 400 characters.' });
+    return;
+  }
+
+  const filtered = applyWordFilters(rawText, store.getFilters());
+  if (!filtered.ok) {
+    res.status(400).json({ error: 'Message blocked by a word filter.' });
+    return;
+  }
+
+  const identity = computeLoungeIdentity(ipHash);
+  const message = store.addLoungeMessage({
+    ipHash,
+    handle: identity.handle,
+    color: identity.color,
+    text: filtered.text,
+  });
+
+  broadcastAll({ type: 'lounge:created', message });
+  res.status(201).json({ message, identity });
+});
+
+// ---- Pure Static No-JS HTML Reader (/noscript) ----
+function setNoscriptHeaders(res: Response): void {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; script-src 'none'"
+  );
+}
+
+app.get('/noscript', (_req, res) => {
+  setNoscriptHeaders(res);
+  res.send(renderNoscriptDirectory(store.getBoards(), store.getOverboard(20, false)));
+});
+
+app.get('/noscript/:board', (req, res) => {
+  const board = store.getBoard(req.params.board);
+  if (!board) {
+    res.status(404).type('text/plain').send('Board not found.');
+    return;
+  }
+  setNoscriptHeaders(res);
+  res.send(renderNoscriptBoard(board, store.getBoards(), store.getCatalog(board.slug, false)));
+});
+
+app.get('/noscript/:board/thread/:id', (req, res) => {
+  const threadId = Number(req.params.id);
+  if (!Number.isInteger(threadId) || threadId <= 0) {
+    res.status(400).type('text/plain').send('Invalid thread ID.');
+    return;
+  }
+  const detail = store.getThread(req.params.board, threadId, false);
+  if (!detail) {
+    res.status(404).type('text/plain').send('Thread not found.');
+    return;
+  }
+  setNoscriptHeaders(res);
+  res.send(renderNoscriptThread(detail, store.getBoards()));
 });
 
 app.get('/api/:board/catalog.json', (req: AuthedRequest, res) => {
@@ -648,7 +754,13 @@ function handleCreatePost(
 
   const postPass = issuePostPass(ipHash);
 
-  // Real-time WebSocket broadcasts to board & thread rooms
+  // Real-time WebSocket broadcasts to overboard, board & thread rooms
+  broadcastRoom('overboard', {
+    type: 'post:created',
+    board: board.slug,
+    threadId: threadId === 0 ? created.no : threadId,
+    post: created,
+  });
   broadcastRoom(`board:${board.slug}`, {
     type: 'post:created',
     board: board.slug,
@@ -866,6 +978,13 @@ app.delete('/api/mod/posts/:board/:no', requireRole('janitor'), (req: AuthedRequ
       reason,
     })
   );
+  broadcastRoom('overboard', {
+    type: 'post:deleted',
+    board,
+    threadId: result.threadId,
+    postNo: no,
+    isThread: result.isThread,
+  });
   broadcastRoom(`board:${board}`, {
     type: 'post:deleted',
     board,

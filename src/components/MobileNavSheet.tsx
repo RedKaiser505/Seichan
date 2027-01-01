@@ -3,9 +3,15 @@ import {
   Archive,
   Bookmark,
   BookOpen,
+  Eye,
   FileText,
   Home,
+  Layers,
   LayoutGrid,
+  Maximize2,
+  MessageCircle,
+  MessageSquarePlus,
+  Minimize2,
   Moon,
   Shield,
   SlidersHorizontal,
@@ -18,13 +24,18 @@ interface MobileNavSheetProps {
   open: boolean;
   boards: Board[];
   activeBoardSlug: string | null;
-  activePage: 'directory' | 'board' | 'thread' | 'modlog' | 'rules' | 'staff' | 'archive';
+  activePage: 'directory' | 'overboard' | 'board' | 'thread' | 'modlog' | 'rules' | 'staff' | 'archive';
   theme: 'light' | 'dark';
+  wideLayout: boolean;
+  lurkerMode: boolean;
   staffUser: AuthSessionUser | null;
   unreadWatched: number;
+  loungeUnread: number;
   onClose: () => void;
   onGoDirectory: () => void;
-  onOpenBoard: (slug: string, view: 'index' | 'catalog') => void;
+  onOpenOverboard: () => void;
+  onOpenLounge: () => void;
+  onOpenBoard: (slug: string, view: 'index' | 'card' | 'catalog' | 'gallery') => void;
   onOpenArchive: () => void;
   onOpenWatcher: () => void;
   onOpenSettings: () => void;
@@ -32,6 +43,8 @@ interface MobileNavSheetProps {
   onOpenRules: () => void;
   onOpenStaff: () => void;
   onToggleTheme: () => void;
+  onToggleWideLayout: () => void;
+  onToggleLurkerMode: () => void;
   installSection?: React.ReactNode;
 }
 
@@ -41,10 +54,15 @@ export function MobileNavSheet({
   activeBoardSlug,
   activePage,
   theme,
+  wideLayout,
+  lurkerMode,
   staffUser,
   unreadWatched,
+  loungeUnread,
   onClose,
   onGoDirectory,
+  onOpenOverboard,
+  onOpenLounge,
   onOpenBoard,
   onOpenArchive,
   onOpenWatcher,
@@ -53,6 +71,8 @@ export function MobileNavSheet({
   onOpenRules,
   onOpenStaff,
   onToggleTheme,
+  onToggleWideLayout,
+  onToggleLurkerMode,
   installSection,
 }: MobileNavSheetProps) {
   useEffect(() => {
@@ -193,6 +213,34 @@ export function MobileNavSheet({
               <button
                 type="button"
                 onClick={() => {
+                  onOpenOverboard();
+                  onClose();
+                }}
+                className={`flex items-center gap-3 px-4 min-h-[48px] text-[14px] text-left cursor-pointer ${
+                  activePage === 'overboard'
+                    ? 'font-semibold text-[var(--text-title)] bg-[var(--bg-surface-alt)]'
+                    : 'text-[var(--text-primary)]'
+                }`}
+              >
+                <Layers className="w-4 h-4 text-[var(--text-muted)]" />
+                <span>Overboard (All Boards)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenLounge();
+                  onClose();
+                }}
+                className="flex items-center gap-3 px-4 min-h-[48px] text-[14px] text-left text-[var(--text-primary)] cursor-pointer"
+              >
+                <MessageCircle className="w-4 h-4 text-[var(--text-muted)]" />
+                <span>
+                  The Lounge{loungeUnread > 0 ? ` (${loungeUnread})` : ''}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   onOpenArchive();
                   onClose();
                 }}
@@ -216,6 +264,27 @@ export function MobileNavSheet({
                 <Bookmark className="w-4 h-4 text-[var(--text-muted)]" />
                 <span>
                   Thread Watcher{unreadWatched > 0 ? ` (+${unreadWatched})` : ''}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleLurkerMode();
+                  onClose();
+                }}
+                className={`flex items-center gap-3 px-4 min-h-[48px] text-[14px] text-left cursor-pointer ${
+                  lurkerMode
+                    ? 'font-semibold text-[var(--text-subject)] bg-[var(--bg-surface-alt)]'
+                    : 'text-[var(--text-primary)]'
+                }`}
+              >
+                {lurkerMode ? (
+                  <Eye className="w-4 h-4 text-[var(--text-subject)]" />
+                ) : (
+                  <MessageSquarePlus className="w-4 h-4 text-[var(--text-muted)]" />
+                )}
+                <span>
+                  {lurkerMode ? 'Mode: Lurker (Read-Only)' : 'Mode: Poster (Reply & Upload)'}
                 </span>
               </button>
               <button
@@ -280,29 +349,46 @@ export function MobileNavSheet({
           </section>
         </div>
 
-        {/* Sticky Footer Install + Theme Switch */}
+        {/* Sticky Footer Install + Theme & Width Switch */}
         <div className="shrink-0 bg-[var(--bg-header)] border-t border-[var(--border-hairline)]">
           {installSection && (
             <div className="border-b border-[var(--border-hairline)]">{installSection}</div>
           )}
-          <div className="p-3">
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="w-full min-h-[46px] flex items-center justify-center gap-2 text-[13.5px] font-medium bg-[var(--bg-input)] border border-[var(--border-hairline)] text-[var(--text-primary)] cursor-pointer"
-          >
-            {theme === 'light' ? (
-              <>
-                <Moon className="w-4 h-4" />
-                Switch to Obsidian (Dark)
-              </>
-            ) : (
-              <>
-                <Sun className="w-4 h-4" />
-                Switch to Yotsuba B (Light)
-              </>
-            )}
-          </button>
+          <div className="p-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="min-h-[44px] px-2 flex items-center justify-center gap-1.5 text-[13px] font-medium bg-[var(--bg-input)] border border-[var(--border-hairline)] text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
+            >
+              {theme === 'light' ? (
+                <>
+                  <Moon className="w-4 h-4 shrink-0" />
+                  <span>Obsidian</span>
+                </>
+              ) : (
+                <>
+                  <Sun className="w-4 h-4 shrink-0" />
+                  <span>Yotsuba B</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={onToggleWideLayout}
+              className="min-h-[44px] px-2 flex items-center justify-center gap-1.5 text-[13px] font-medium bg-[var(--bg-input)] border border-[var(--border-hairline)] text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
+            >
+              {wideLayout ? (
+                <>
+                  <Minimize2 className="w-4 h-4 shrink-0" />
+                  <span>Container</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-4 h-4 shrink-0" />
+                  <span>Full Width</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
       </div>

@@ -20,6 +20,10 @@ export const DEFAULT_EXT_PREFS: ExtensionPrefs = {
   keyboardShortcuts: true,
   autoQuoteSelection: true,
   autoWatchOnReply: true,
+  threadMasks: true,
+  wideLayout: false,
+  threadStyle: 'classic',
+  lurkerMode: false,
 };
 
 function readStorage<T>(key: string, fallback: T): T {
